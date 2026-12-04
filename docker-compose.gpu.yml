@@ -1,0 +1,17 @@
+# Monitoreo de GPU NVIDIA (opcional). Requiere en el servidor el driver de NVIDIA y el
+# NVIDIA Container Toolkit; compruébelo con:  docker run --rm --gpus all ubuntu nvidia-smi
+#
+# Producción:  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Local:       docker compose -f docker-compose.local.yml -f docker-compose.gpu.yml up -d --build
+services:
+  monitoreo:
+    environment:
+      # "utility" solo da acceso a nvidia-smi/NVML (lectura de métricas), no a CUDA ni a la pantalla
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]

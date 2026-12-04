@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Monitoreo de servidor</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <div class="viz-root">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="hostname">Monitoreo</h1>
+        <p class="meta" id="host-meta">Cargando…</p>
+      </div>
+      <div class="top-actions">
+        <span class="live" id="live" data-state="connecting"><span class="live-dot"></span><span id="live-label">Conectando</span></span>
+        <button class="icon-btn" id="theme-btn" type="button" title="Cambiar tema" aria-label="Cambiar tema">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.4 5.4 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8C12.92 3.04 12.46 3 12 3z"/></svg>
+        </button>
+        <div class="user-menu">
+          <button class="btn ghost" id="user-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg>
+            <span id="user-name">admin</span>
+          </button>
+          <div class="menu" id="user-menu" role="menu" hidden>
+            <button role="menuitem" type="button" id="menu-password">Cambiar contraseña</button>
+            <button role="menuitem" type="button" id="menu-logout">Cerrar sesión</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab" id="tab-host" aria-selected="true" aria-controls="panel-host" data-tab="host">Servidor</button>
+      <button role="tab" class="tab" id="tab-docker" aria-selected="false" aria-controls="panel-docker" data-tab="docker">
+        Contenedores <span class="count" id="docker-count">–</span>
+      </button>
+      <button role="tab" class="tab" id="tab-alerts" aria-selected="false" aria-controls="panel-alerts" data-tab="alerts">
+        Alertas <span class="count" id="alerts-count" hidden>0</span>
+      </button>
+    </nav>
+
+    <main>
+      <!-- ===================== SERVIDOR ===================== -->
+      <section id="panel-host" role="tabpanel" aria-labelledby="tab-host" class="panel">
+        <div class="tiles" id="host-tiles"></div>
+
+        <div class="filters">
+          <div class="segmented" role="radiogroup" aria-label="Rango de tiempo" id="host-range">
+            <button type="button" role="radio" data-range="live" aria-checked="true">En vivo</button>
+            <button type="button" role="radio" data-range="1h" aria-checked="false">1 h</button>
+            <button type="button" role="radio" data-range="6h" aria-checked="false">6 h</button>
+            <button type="button" role="radio" data-range="24h" aria-checked="false">24 h</button>
+            <button type="button" role="radio" data-range="7d" aria-checked="false">7 d</button>
+            <button type="button" role="radio" data-range="30d" aria-checked="false">30 d</button>
+          </div>
+          <span class="filters-note" id="range-note">Últimos 10 minutos, actualización cada 2 s</span>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head"><h2>Uso de CPU</h2><span class="card-sub" id="cpu-now"></span></header>
+            <div class="chart" id="chart-cpu"></div>
+          </article>
+          <article class="card">
+            <header class="card-head"><h2>Uso de memoria</h2><span class="card-sub" id="mem-now"></span></header>
+            <div class="chart" id="chart-mem"></div>
+          </article>
+          <article class="card">
+            <header class="card-head"><h2>Tráfico de red</h2><span class="card-sub">interfaces físicas</span></header>
+            <div class="chart" id="chart-net"></div>
+          </article>
+          <article class="card">
+            <header class="card-head"><h2>E/S de disco</h2><span class="card-sub">discos físicos</span></header>
+            <div class="chart" id="chart-disk"></div>
+          </article>
+        </div>
+
+        <div id="gpu-section" class="gpu-section" hidden></div>
+
+        <article class="card">
+          <header class="card-head"><h2>Carga por núcleo</h2><span class="card-sub" id="cores-sub"></span></header>
+          <div class="cores" id="cores"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head"><h2>Sistemas de archivos</h2></header>
+            <div class="table-wrap"><table class="table" id="fs-table">
+              <thead><tr><th>Montaje</th><th>Tipo</th><th class="num">Usado</th><th class="num">Total</th><th class="meter-col">Uso</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+          <article class="card">
+            <header class="card-head"><h2>Interfaces de red</h2></header>
+            <div class="table-wrap"><table class="table" id="if-table">
+              <thead><tr><th>Interfaz</th><th class="num">Recibe/s</th><th class="num">Envía/s</th><th class="num">Total recibido</th><th class="num">Total enviado</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===================== CONTENEDORES ===================== -->
+      <section id="panel-docker" role="tabpanel" aria-labelledby="tab-docker" class="panel" hidden>
+        <div class="alert" id="docker-error" hidden></div>
+        <div class="tiles" id="docker-tiles"></div>
+
+        <div class="filters">
+          <input type="search" id="ct-search" placeholder="Buscar por nombre, imagen o proyecto…" aria-label="Buscar contenedores">
+          <label class="check"><input type="checkbox" id="ct-stopped"> Mostrar detenidos</label>
+          <span class="filters-note" id="ct-updated"></span>
+        </div>
+
+        <article class="card flush">
+          <div class="table-wrap"><table class="table ct-table" id="ct-table">
+            <thead><tr>
+              <th data-sort="name" aria-sort="ascending">Contenedor</th>
+              <th data-sort="state">Estado</th>
+              <th data-sort="cpu" class="meter-col">CPU</th>
+              <th data-sort="memUsed" class="meter-col">Memoria</th>
+              <th data-sort="rxSec" class="num">Red ↓ / ↑</th>
+              <th data-sort="readSec" class="num">Disco L / E</th>
+              <th data-sort="gpuMem" class="num" id="th-gpu" hidden>VRAM GPU</th>
+              <th data-sort="pids" class="num">PIDs</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <p class="empty" id="ct-empty" hidden>No hay contenedores en ejecución.</p>
+        </article>
+
+        <article class="card flush" id="stopped-card" hidden>
+          <header class="card-head pad"><h2>Detenidos</h2></header>
+          <div class="table-wrap"><table class="table" id="stopped-table">
+            <thead><tr><th>Contenedor</th><th>Imagen</th><th>Estado</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </article>
+
+        <article class="card" id="df-card">
+          <header class="card-head">
+            <h2>Espacio de Docker</h2>
+            <span class="card-sub" id="df-sub">Calculando…</span>
+          </header>
+          <p class="df-disk" id="df-disk"></p>
+          <div class="table-wrap"><table class="table df-table" id="df-table">
+            <thead><tr><th>Concepto</th><th class="num">Ocupa</th><th class="meter-col">Recuperable</th><th>Para limpiar</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <div class="df-history">
+            <div class="filters">
+              <div class="segmented" role="radiogroup" aria-label="Rango del historial de espacio" id="df-range">
+                <button type="button" role="radio" aria-checked="false" data-range="24h">24 h</button>
+                <button type="button" role="radio" aria-checked="true" data-range="7d">7 d</button>
+                <button type="button" role="radio" aria-checked="false" data-range="30d">30 d</button>
+              </div>
+              <span class="filters-note" id="df-range-note"></span>
+            </div>
+            <div class="chart" id="chart-df"></div>
+          </div>
+          <p class="df-note">El panel solo lee: los comandos se ejecutan a mano en el servidor. <code>docker builder prune</code> e <code>docker image prune</code> no afectan contenedores ni volúmenes.</p>
+        </article>
+      </section>
+
+      <!-- ===================== ALERTAS ===================== -->
+      <section id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" class="panel" hidden>
+        <div class="card" id="active-card">
+          <header class="card-head"><h2>Alertas activas</h2><span class="card-sub" id="active-sub"></span></header>
+          <div id="active-list"></div>
+        </div>
+
+        <form class="card settings" id="alerts-form" novalidate>
+          <header class="card-head">
+            <h2>Configuración de alertas</h2>
+            <span class="card-sub" id="tg-status"></span>
+          </header>
+
+          <div class="setting-row master">
+            <label class="switch"><input type="checkbox" name="enabled"><span></span></label>
+            <div><b>Notificaciones activadas</b><p>Si se desactiva, las alertas se registran pero no se envían a Telegram.</p></div>
+            <button type="button" class="btn" id="tg-test">Enviar prueba</button>
+          </div>
+
+          <fieldset>
+            <legend>Recursos del servidor</legend>
+            <div class="thresholds">
+              <div class="threshold"><label class="switch"><input type="checkbox" name="cpu.enabled"><span></span></label><span>CPU</span>
+                <label class="num-input"><input type="number" name="cpu.value" min="1" max="100" step="1" aria-label="Umbral de CPU"><span>%</span></label></div>
+              <div class="threshold"><label class="switch"><input type="checkbox" name="mem.enabled"><span></span></label><span>Memoria RAM</span>
+                <label class="num-input"><input type="number" name="mem.value" min="1" max="100" step="1" aria-label="Umbral de memoria"><span>%</span></label></div>
+              <div class="threshold"><label class="switch"><input type="checkbox" name="disk.enabled"><span></span></label><span>Disco (cualquier montaje)</span>
+                <label class="num-input"><input type="number" name="disk.value" min="1" max="100" step="1" aria-label="Umbral de disco"><span>%</span></label></div>
+              <div class="threshold"><label class="switch"><input type="checkbox" name="swap.enabled"><span></span></label><span>Swap</span>
+                <label class="num-input"><input type="number" name="swap.value" min="1" max="100" step="1" aria-label="Umbral de swap"><span>%</span></label></div>
+            </div>
+            <div class="thresholds gpu-thresholds">
+              <div class="threshold"><label class="switch"><input type="checkbox" name="gpuTemp.enabled"><span></span></label><span>Temperatura de GPU</span>
+                <label class="num-input"><input type="number" name="gpuTemp.value" min="30" max="120" step="1" aria-label="Umbral de temperatura de GPU"><span>°C</span></label></div>
+              <div class="threshold"><label class="switch"><input type="checkbox" name="gpuMem.enabled"><span></span></label><span>VRAM de GPU</span>
+                <label class="num-input"><input type="number" name="gpuMem.value" min="1" max="100" step="1" aria-label="Umbral de VRAM"><span>%</span></label></div>
+              <div class="threshold"><label class="switch"><input type="checkbox" name="gpuUtil.enabled"><span></span></label><span>Uso de GPU (sostenido)</span>
+                <label class="num-input"><input type="number" name="gpuUtil.value" min="1" max="100" step="1" aria-label="Umbral de uso de GPU"><span>%</span></label></div>
+            </div>
+            <div class="inline-fields">
+              <label class="field"><span>Sostenido durante</span>
+                <span class="num-input"><input type="number" name="durationMin" min="0" max="1440" step="1"><span>min</span></span>
+                <small>CPU, RAM y swap deben superar el umbral este tiempo antes de avisar.</small></label>
+              <label class="field"><span>No repetir el mismo aviso antes de</span>
+                <span class="num-input"><input type="number" name="cooldownMin" min="1" max="1440" step="1"><span>min</span></span>
+                <small>Evita mensajes repetidos.</small></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Contenedores</legend>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="containerDown"><span></span></label><div><b>Contenedor detenido</b><p>Un contenedor que estaba en ejecución se detiene o se elimina.</p></div></label>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="containerUnhealthy"><span></span></label><div><b>Contenedor no saludable</b><p>Su healthcheck falla.</p></div></label>
+            <div class="threshold"><label class="switch"><input type="checkbox" name="containerMem.enabled"><span></span></label><span>Memoria de un contenedor sobre su límite</span>
+              <label class="num-input"><input type="number" name="containerMem.value" min="1" max="100" step="1" aria-label="Umbral de memoria de contenedor"><span>%</span></label></div>
+            <div class="threshold"><label class="switch"><input type="checkbox" name="buildCacheGb.enabled"><span></span></label><span>Caché de build recuperable mayor a</span>
+              <label class="num-input"><input type="number" name="buildCacheGb.value" min="1" max="100000" step="1" aria-label="Umbral de caché de build en GB"><span>GB</span></label></div>
+            <label class="field"><span>Contenedores a ignorar</span>
+              <input type="text" name="ignoreContainers" placeholder="ej.: pruebas-db, temp-*" maxlength="2000">
+              <small>Separados por coma. Use * al final como comodín.</small></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Servicios y seguridad</legend>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="dockerDown"><span></span></label><div><b>Docker no disponible</b></div></label>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="dbDown"><span></span></label><div><b>PostgreSQL no disponible</b></div></label>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="loginFailures"><span></span></label><div><b>Intentos de login fallidos</b><p>5 fallos desde una IP o una cuenta bloqueada.</p></div></label>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="newIp"><span></span></label><div><b>Inicio de sesión desde una IP nueva</b></div></label>
+            <label class="setting-row"><label class="switch"><input type="checkbox" name="notifyRecovery"><span></span></label><div><b>Avisar cuando se recupera</b><p>Envía "✅ Recuperado" al volver a la normalidad.</p></div></label>
+          </fieldset>
+
+          <div class="form-actions">
+            <p class="form-msg" id="alerts-msg" role="status"></p>
+            <button type="button" class="btn" id="alerts-reset">Descartar cambios</button>
+            <button type="submit" class="btn primary" id="alerts-save">Guardar</button>
+          </div>
+        </form>
+
+        <div class="grid-2">
+          <article class="card flush">
+            <header class="card-head pad"><h2>Historial de alertas</h2><span class="card-sub">últimas 100</span></header>
+            <div class="table-wrap scroll"><table class="table" id="events-table">
+              <thead><tr><th>Fecha</th><th>Estado</th><th>Mensaje</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+          <article class="card flush">
+            <header class="card-head pad"><h2>Accesos recientes</h2><span class="card-sub">auditoría</span></header>
+            <div class="table-wrap scroll"><table class="table" id="audit-table">
+              <thead><tr><th>Fecha</th><th>Evento</th><th>IP</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <div class="tooltip" id="tooltip" role="status" hidden></div>
+
+    <!-- Cambio de contraseña -->
+    <div class="modal-backdrop" id="pw-modal" hidden>
+      <form class="modal" id="pw-form" role="dialog" aria-modal="true" aria-labelledby="pw-title" novalidate>
+        <h2 id="pw-title">Cambiar contraseña</h2>
+        <p class="modal-sub" id="pw-sub">Mínimo 12 caracteres, con al menos 3 de: minúsculas, mayúsculas, números y símbolos.</p>
+        <label class="field"><span>Contraseña actual</span><input type="password" id="pw-current" autocomplete="current-password" maxlength="256" required></label>
+        <label class="field"><span>Nueva contraseña</span><input type="password" id="pw-new" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+        <label class="field"><span>Confirmar nueva contraseña</span><input type="password" id="pw-confirm" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+        <p class="form-error" id="pw-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn" id="pw-cancel">Cancelar</button>
+          <button type="submit" class="btn primary" id="pw-save">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

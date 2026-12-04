@@ -1,0 +1,70 @@
+# PRODUCCIÓN: servidor Linux con Docker Engine, detrás de nginx (HTTPS).
+# En Docker Desktop (Windows/Mac) use docker-compose.local.yml.
+#   cp .env.example .env   (y complete los valores)
+#   docker compose up -d --build
+
+services:
+  # Proxy del socket de Docker: solo permite LEER contenedores, info y versión.
+  # El monitor nunca accede directamente a /var/run/docker.sock.
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: monitoreo-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      VERSION: 1
+      SYSTEM: 1     # GET /system/df (espacio usado); solo lectura porque POST=0
+      PING: 1
+      POST: 0           # ninguna operación de escritura
+      EVENTS: 0
+      IMAGES: 0
+      NETWORKS: 0
+      VOLUMES: 0
+      EXEC: 0
+      TZ: ${TZ:-America/Lima}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:2375:2375"   # solo accesible desde el propio servidor
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+
+  monitoreo:
+    build: .
+    image: monitoreo-servidor:latest
+    container_name: monitoreo
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    # Comparte red, PIDs y hostname con el servidor para medir el HOST y no el contenedor.
+    # Escucha en LISTEN_ADDR (por defecto 127.0.0.1:3900): solo nginx puede llegar.
+    network_mode: host
+    pid: host
+    uts: host
+    env_file: .env
+    environment:
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/etc
+      HOST_VAR: /host/var
+      HOST_RUN: /host/run
+      HOST_DEV: /host/dev
+      HOST_ROOT: /host
+      DOCKER_HOST: tcp://127.0.0.1:2375
+    volumes:
+      - /:/host:ro
+    # Endurecimiento
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    pids_limit: 200

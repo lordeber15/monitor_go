@@ -1,0 +1,56 @@
+# Pruebas locales con Docker Desktop (Windows/Mac).
+# Docker Desktop no expone `network_mode: host` hacia Windows, así que aquí se publica el puerto.
+# Las métricas del "servidor" corresponden a la VM Linux de Docker Desktop.
+#   docker compose -f docker-compose.local.yml up -d --build
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: monitoreo-local-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      VERSION: 1
+      SYSTEM: 1     # GET /system/df (espacio usado); solo lectura porque POST=0
+      PING: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+
+  monitoreo:
+    build: .
+    image: monitoreo-servidor:latest
+    container_name: monitoreo-local
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    pid: host
+    ports:
+      - "127.0.0.1:3900:3900"
+    env_file: .env
+    environment:
+      LISTEN_ADDR: ":3900"
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/etc
+      HOST_ROOT: /host
+      DOCKER_HOST: tcp://socket-proxy:2375
+      SERVER_NAME: docker-desktop (local)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /:/host:ro
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m

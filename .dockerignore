@@ -1,0 +1,7 @@
+.env
+.git
+.agents
+.claude
+*.exe
+README.md
+docker-compose*.yml

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Iniciar sesión · Monitoreo</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <div class="viz-root login-page">
+    <main class="login-card" aria-labelledby="login-title">
+      <div class="login-brand">
+        <img src="favicon.svg" alt="" width="28" height="28">
+        <h1 id="login-title">Monitoreo de servidor</h1>
+      </div>
+      <p class="login-sub">Inicie sesión para continuar</p>
+      <form id="login-form" novalidate>
+        <label class="field">
+          <span>Usuario</span>
+          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus>
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        </label>
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <button class="btn primary block" id="login-btn" type="submit">Ingresar</button>
+      </form>
+    </main>
+  </div>
+  <script src="login.js"></script>
+</body>
+</html>

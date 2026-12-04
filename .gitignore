@@ -1,0 +1,23 @@
+# Secretos: solo se sube .env.example
+.env
+.env.*
+!.env.example
+
+# Binarios y compilados
+/monitoreo
+/monitoreo.exe
+/dist/
+*.exe
+*.test
+*.out
+
+# Herramientas locales de IA / editor
+.claude/
+.agents/
+skills-lock.json
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
