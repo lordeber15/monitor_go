@@ -9,7 +9,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/monitoreo .
 # ---- Imagen final ----
 # Debian (glibc) en vez de Alpine: el nvidia-smi que inyecta el NVIDIA Container Toolkit necesita glibc
 FROM debian:13-slim
-RUN apt-get update  && apt-get install -y --no-install-recommends ca-certificates tzdata wget  && rm -rf /var/lib/apt/lists/*
+RUN apt-get update  && apt-get install -y --no-install-recommends ca-certificates tzdata  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/monitoreo /usr/local/bin/monitoreo
 # Usuario sin privilegios
 USER 65532:65532
@@ -17,5 +17,5 @@ USER 65532:65532
 ENV GOMEMLIMIT=160MiB
 EXPOSE 3900
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
-  CMD wget -qO- "http://127.0.0.1:${HEALTH_PORT:-3900}/healthz" || exit 1
+  CMD ["/usr/local/bin/monitoreo", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/monitoreo"]

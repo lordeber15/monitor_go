@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -73,7 +74,31 @@ func serveStatic(name string) http.HandlerFunc {
 	}
 }
 
+// healthcheck consulta /healthz en la misma dirección de LISTEN_ADDR (uso: monitoreo healthcheck).
+func healthcheck() int {
+	host, port, err := net.SplitHostPort(env("LISTEN_ADDR", "127.0.0.1:3900"))
+	if err != nil {
+		return 1
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	c := http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
+	if err != nil {
+		return 1
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	log.SetFlags(log.LstdFlags)
 	cfg, err := loadConfig()
 	if err != nil {
