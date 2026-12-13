@@ -118,6 +118,7 @@ type condState struct {
 	notified     bool      // el disparo se envió a Telegram
 	clearSince   time.Time // desde cuándo volvió a la normalidad
 	lastNotified time.Time
+	firedAt      time.Time // cuándo se disparó la alerta
 	message      string
 	severity     string
 }
@@ -179,7 +180,41 @@ func (a *Alerts) Load(ctx context.Context) error {
 	a.mu.Lock()
 	a.settings = s
 	a.mu.Unlock()
-	return nil
+	return a.restoreOpen(ctx)
+}
+
+// restoreOpen recupera las alertas que quedaron abiertas antes de un reinicio, para que
+// al normalizarse se registre y se avise la recuperación (el estado vive en memoria).
+func (a *Alerts) restoreOpen(ctx context.Context) error {
+	rows, err := a.db.Query(ctx, `SELECT key, severity, message, notified, at FROM (
+		SELECT DISTINCT ON (key) key, severity, state, message, notified, at
+		FROM alert_events WHERE state IN ('firing','resolved') AND at > now() - interval '7 days'
+		ORDER BY key, at DESC) last WHERE state = 'firing'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for rows.Next() {
+		var key, sev, msg string
+		var notified bool
+		var at time.Time
+		if err := rows.Scan(&key, &sev, &msg, &notified, &at); err != nil {
+			return err
+		}
+		st := &condState{active: true, notified: notified, message: msg, severity: sev, firedAt: at}
+		if notified {
+			st.lastNotified = at
+		}
+		a.conds[key] = st
+		n++
+	}
+	if n > 0 {
+		log.Printf("[alertas] %d alerta(s) abierta(s) recuperada(s) tras el reinicio", n)
+	}
+	return rows.Err()
 }
 
 func (a *Alerts) Settings() AlertSettings {
@@ -209,6 +244,7 @@ func (a *Alerts) eval(key, kind, severity string, cond bool, hold time.Duration,
 		st.message, st.severity = msg, severity
 		if !st.active && now.Sub(st.since) >= hold {
 			st.active = true
+			st.firedAt = now
 			notify := a.settings.Enabled && now.Sub(st.lastNotified) >= cooldown
 			if notify {
 				st.lastNotified = now
@@ -376,8 +412,10 @@ func (a *Alerts) EvalDocker(d DockerState) {
 		a.eval(key, "container_down", "critical", st.ContainerDown && !running[name], 30*time.Second,
 			fmt.Sprintf("Contenedor <b>%s</b> se detuvo (%s).", esc(name), esc(status)),
 			fmt.Sprintf("Contenedor %s vuelve a estar en ejecución.", esc(name)))
-		if c := a.conds[key]; c != nil && c.active && !running[name] && !exists {
-			delete(a.conds, key) // eliminado del todo: se avisa una vez y se olvida
+		// Eliminado del todo: se sigue vigilando 24 h por si se recrea con el mismo nombre
+		// (docker compose up --build); pasado ese tiempo se olvida sin avisar.
+		if c := a.conds[key]; c != nil && c.active && !running[name] && !exists && time.Since(c.firedAt) > 24*time.Hour {
+			delete(a.conds, key)
 		}
 	}
 	a.prevRun = running
